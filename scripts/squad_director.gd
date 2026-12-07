@@ -11,6 +11,17 @@ signal squad_status_changed(alert_label: String, alive_count: int)
 @export var token_duration: float = 2.4
 @export var token_cooldown: float = 1.1
 
+# Live runtime AI tuning knobs (driven by NPC AI Controls panel)
+var ai_move_speed_scale: float = 1.0
+var ai_fire_rate_scale: float = 1.0
+var ai_damage_scale: float = 1.0
+var ai_spread_scale: float = 1.0
+var ai_reaction_scale: float = 1.0
+var ai_aggression: float = 0.50
+var ai_can_shoot: bool = true
+var ai_can_move: bool = true
+var ai_hp_scale: float = 1.0
+
 var player: ActionPlayer
 var nav_region: NavigationRegion3D
 
@@ -333,6 +344,12 @@ func get_alive_count() -> int:
 		if is_instance_valid(npc) and npc.has_method("is_alive") and npc.call("is_alive"):
 			cnt += 1
 	return cnt
+
+func set_all_npc_max_hp(new_hp: int) -> void:
+	var clamped := clampi(new_hp, 1, 20)
+	for npc in _npcs:
+		if is_instance_valid(npc) and npc.has_method("apply_runtime_max_hp"):
+			npc.call("apply_runtime_max_hp", clamped)
 
 func _emit_status() -> void:
 	squad_status_changed.emit(alert_state, get_alive_count())

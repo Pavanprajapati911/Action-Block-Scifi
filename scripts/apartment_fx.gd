@@ -26,6 +26,7 @@ var _searchlights: Array[Node3D] = []
 var _accent_lights: Array[Light3D] = []
 
 var _player: ActionPlayer
+var _combat_controller: CombatController
 var _recoil_panel: Control
 var _prompt_label: Label
 var _toast_label: Label
@@ -43,6 +44,7 @@ func _discover_nodes() -> void:
 		return
 
 	_player = root.get_node_or_null("Player") as ActionPlayer
+	_combat_controller = root.get_node_or_null("CombatController") as CombatController
 	var hud := root.get_node_or_null("CombatHUD") as CanvasLayer
 	if hud != null:
 		_recoil_panel = hud.get_node_or_null("RecoilPanel") as Control
@@ -125,10 +127,10 @@ func _setup_interact_overlay() -> void:
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_toast_label)
 
-	# Update bottom controls hint cleanly to mention 1/2, E Interact, H Recoil Panel
+	# Update bottom controls hint cleanly to mention 1/2, E Interact, H Player Panel, N NPC Panel
 	var hint := hud.get_node_or_null("ControlsHint/Margin/Label") as Label
 	if hint != null:
-		hint.text = "WASD Move | Shift Sprint | Space Jump | LMB Shoot | RMB Aim | 1/2/Scroll Weapon | V View | E Interact | H Recoil Panel | Esc Cursor"
+		hint.text = "WASD Move | Shift Sprint | Space Jump | LMB Shoot | RMB Aim | 1/2 Weapon | V View | E Interact | H Player Panel | N NPC Panel | Esc Cursor"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
@@ -139,8 +141,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				var resp := trigger_station(aid)
 				if not resp.is_empty():
 					_show_toast(resp)
-			elif k.keycode == KEY_H and _recoil_panel != null:
-				_recoil_panel.visible = not _recoil_panel.visible
+			elif k.keycode == KEY_H:
+				if _combat_controller != null:
+					_combat_controller.toggle_player_panel_collapsed()
+				elif _recoil_panel != null:
+					_recoil_panel.visible = not _recoil_panel.visible
+			elif k.keycode == KEY_N and _combat_controller != null:
+				_combat_controller.toggle_npc_panel_collapsed()
 
 func _show_toast(msg: String) -> void:
 	if _toast_label != null:

@@ -497,7 +497,8 @@ func _update_perception(delta: float) -> void:
 
 	_can_see_player = saw_now
 	if saw_now:
-		var rate := 3.6 if dist < 6.5 else (2.0 if dist < 14.0 else 1.25)
+		var react_scale := _director.ai_reaction_scale if _director != null else 1.0
+		var rate := (3.6 if dist < 6.5 else (2.0 if dist < 14.0 else 1.25)) * react_scale
 		_awareness = minf(1.0, _awareness + rate * delta)
 		_last_known_pos = _player.global_position
 		_time_since_seen = 0.0
@@ -568,13 +569,17 @@ func _update_tactical_decisions(delta: float) -> void:
 	var dist_to_lkp := global_position.distance_to(_last_known_pos)
 
 	# If player pushed too close to our cover, or we haven't seen player for 3.5s, reposition/flank!
+	var aggr := _director.ai_aggression if _director != null else 0.5
 	if _state == AIState.ENGAGE_COVER:
 		if dist_to_lkp < 3.2 and archetype != "flanker":
 			_choose_combat_maneuver()
-		elif _time_since_seen > 3.5 and (archetype == "flanker" or randf() < 0.45):
+		elif _time_since_seen > lerpf(5.0, 1.8, aggr) and (archetype == "flanker" or randf() < aggr):
 			_enter_flank_advance()
 		elif _state_timer <= 0.0:
-			_choose_combat_maneuver()
+			if aggr > 0.72 and randf() < aggr * 0.7:
+				_enter_flank_advance()
+			else:
+				_choose_combat_maneuver()
 	elif _state == AIState.FLANK_ADVANCE:
 		if _can_see_player and dist_to_lkp < 7.5 and archetype != "flanker":
 			_choose_combat_maneuver()
@@ -724,19 +729,24 @@ func _execute_state(delta: float) -> void:
 				_choose_combat_maneuver()
 
 func _try_start_or_fire_burst(delta: float, allow_laser: bool) -> void:
+	if _director != null and not _director.ai_can_shoot:
+		_hide_laser()
+		_burst_shots_left = 0
+		return
 	if _ammo <= 0:
 		_enter_reload()
 		return
 
+	var fr_scale := maxf(0.25, _director.ai_fire_rate_scale if _director != null else 1.0)
 	# Continue active burst
 	if _burst_shots_left > 0:
 		_shot_timer -= delta
 		if _shot_timer <= 0.0:
 			_fire_at_player(true)
 			_burst_shots_left -= 1
-			_shot_timer = _shot_interval
+			_shot_timer = _shot_interval / fr_scale
 			if _burst_shots_left <= 0:
-				_burst_wait_timer = _burst_cooldown * randf_range(0.85, 1.2)
+				_burst_wait_timer = (_burst_cooldown / fr_scale) * randf_range(0.85, 1.2)
 				_hide_laser()
 		return
 
@@ -755,13 +765,13 @@ func _try_start_or_fire_burst(delta: float, allow_laser: bool) -> void:
 		if _burst_wait_timer <= 0.0 and randf() < 0.25:
 			_fire_suppressive_round()
 		else:
-			_burst_wait_timer = randf_range(1.2, 1.9)
+			_burst_wait_timer = randf_range(1.2, 1.9) / fr_scale
 		return
 
-	# Overwatch Marksman telegraphs lethal bursts with a crisp laser sight for 0.55s!
+	# Overwatch Marksman telegraphs lethal bursts with a crisp laser sight!
 	if archetype == "overwatch" and allow_laser:
 		if _laser_charge_timer <= 0.0:
-			_laser_charge_timer = 0.55
+			_laser_charge_timer = 0.55 / maxf(0.35, _director.ai_reaction_scale if _director != null else 1.0)
 		_laser_charge_timer -= delta
 		_update_laser_beam(_player.global_position + Vector3(0.0, 1.28, 0.0))
 		if _laser_charge_timer > 0.0:
@@ -800,29 +810,34 @@ func _fire_at_player(lethal: bool) -> void:
 		var lead_t := clampf(dist / 62.0, 0.0, 0.22) * 0.45
 		base_dir = ((target_pos + _player.velocity * lead_t) - muzzle_pos).normalized()
 
-	var shot_dir := _apply_cone_spread(base_dir, deg_to_rad(spread_deg))
+	var spread_scale := _director.ai_spread_scale if _director != null else 1.0
+	var shot_dir := _apply_cone_spread(base_dir, deg_to_rad(spread_deg * spread_scale))
 	_spawn_enemy_bullet(muzzle_pos, shot_dir)
 	_shots_in_engagement += 1
 	_ammo = maxi(0, _ammo - 1)
 
 func _fire_suppressive_round() -> void:
+	if _director != null and not _director.ai_can_shoot:
+		return
 	if _gun == null or _ammo <= 0:
 		return
+	var fr_scale := maxf(0.25, _director.ai_fire_rate_scale if _director != null else 1.0)
 	var muzzle_pos := _gun.get_muzzle_position()
 	var target_pos := _last_known_pos + Vector3(randf_range(-0.55, 0.55), randf_range(0.95, 1.55), randf_range(-0.55, 0.55))
 	var shot_dir := _apply_cone_spread((target_pos - muzzle_pos).normalized(), deg_to_rad(3.5))
 	_spawn_enemy_bullet(muzzle_pos, shot_dir)
 	_ammo = maxi(0, _ammo - 1)
-	_burst_wait_timer = randf_range(1.3, 2.2)
+	_burst_wait_timer = randf_range(1.3, 2.2) / fr_scale
 
 func _spawn_enemy_bullet(muzzle_pos: Vector3, shot_dir: Vector3) -> void:
 	var scene_root := get_tree().current_scene
 	if scene_root == null:
 		return
+	var dmg_scale := _director.ai_damage_scale if _director != null else 1.0
 	var proj := PROJECTILE_SCENE.instantiate() as SciFiProjectile
 	proj.speed = 64.0 # Slightly slower than player bullets so glowing crimson tracers are super readable!
 	scene_root.add_child(proj)
-	proj.launch(muzzle_pos, shot_dir, get_rid(), true, _bullet_damage)
+	proj.launch(muzzle_pos, shot_dir, get_rid(), true, _bullet_damage * dmg_scale)
 
 	if _gun != null:
 		_gun.trigger_fire_effects()
@@ -865,6 +880,11 @@ func _hide_laser() -> void:
 		_laser_mesh.visible = false
 
 func _navigate_toward(dest: Vector3, speed: float, delta: float) -> bool:
+	if _director != null and not _director.ai_can_move:
+		_apply_idle_physics(delta)
+		return false
+	var spd_scale := _director.ai_move_speed_scale if _director != null else 1.0
+	var eff_speed := speed * spd_scale
 	var moved_dir := Vector3.ZERO
 	if _nav_agent != null and not _nav_agent.is_navigation_finished():
 		var next_pos := _nav_agent.get_next_path_position()
@@ -880,20 +900,25 @@ func _navigate_toward(dest: Vector3, speed: float, delta: float) -> bool:
 			return true
 		moved_dir = flat.normalized()
 
-	velocity.x = lerpf(velocity.x, moved_dir.x * speed, minf(1.0, delta * 9.0))
-	velocity.z = lerpf(velocity.z, moved_dir.z * speed, minf(1.0, delta * 9.0))
+	velocity.x = lerpf(velocity.x, moved_dir.x * eff_speed, minf(1.0, delta * 9.0))
+	velocity.z = lerpf(velocity.z, moved_dir.z * eff_speed, minf(1.0, delta * 9.0))
 	if not is_on_floor():
 		velocity.y -= 16.0 * delta
 	move_and_slide()
 	return global_position.distance_to(dest) <= 0.75
 
 func _steer_direct(dest: Vector3, speed: float, delta: float) -> void:
+	if _director != null and not _director.ai_can_move:
+		_apply_idle_physics(delta)
+		return
+	var spd_scale := _director.ai_move_speed_scale if _director != null else 1.0
+	var eff_speed := speed * spd_scale
 	var diff := dest - global_position
 	diff.y = 0.0
 	if diff.length() > 0.15:
 		var dir := diff.normalized()
-		velocity.x = lerpf(velocity.x, dir.x * speed, minf(1.0, delta * 10.0))
-		velocity.z = lerpf(velocity.z, dir.z * speed, minf(1.0, delta * 10.0))
+		velocity.x = lerpf(velocity.x, dir.x * eff_speed, minf(1.0, delta * 10.0))
+		velocity.z = lerpf(velocity.z, dir.z * eff_speed, minf(1.0, delta * 10.0))
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, minf(1.0, delta * 12.0))
 		velocity.z = lerpf(velocity.z, 0.0, minf(1.0, delta * 12.0))
@@ -1085,6 +1110,12 @@ func _respawn() -> void:
 		_anim_tree.active = true
 	if _director != null:
 		_director.on_npc_state_changed()
+
+func apply_runtime_max_hp(new_max: int) -> void:
+	var was_full := (_hp >= max_hp)
+	max_hp = maxi(1, new_max)
+	if not _destroyed:
+		_hp = max_hp if was_full else mini(_hp, max_hp)
 
 func reset_combat_state() -> void:
 	if _destroyed:

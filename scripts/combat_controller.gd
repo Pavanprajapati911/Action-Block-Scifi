@@ -33,6 +33,14 @@ var _is_aiming: bool = false
 var _crosshair_spread: float = 0.0
 var _hitmarker_timer: float = 0.0
 var _recoil_reset_callbacks: Array[Callable] = []
+var _npc_reset_callbacks: Array[Callable] = []
+var _recoil_body: Control
+var _recoil_toggle_btn: Button
+var _recoil_collapsed: bool = false
+var _npc_panel: PanelContainer
+var _npc_body: Control
+var _npc_toggle_btn: Button
+var _npc_collapsed: bool = false
 var _alert_label: String = "STANDBY"
 var _alive_hostiles: int = 0
 var _director: Node
@@ -96,6 +104,7 @@ func _ready() -> void:
 	_update_score_label()
 	if show_recoil_panel:
 		_setup_recoil_panel()
+		_setup_npc_ai_panel()
 
 func _connect_targets_recursive(node: Node) -> void:
 	for child in node.get_children():
@@ -328,41 +337,141 @@ func _update_score_label() -> void:
 	var view_tag := "1ST PERSON" if _is_first_person else "3RD PERSON"
 	score_label.text = "HOSTILES %d [%s]  |  KILLS %d  |  %s  |  %s" % [_alive_hostiles, _alert_label, _targets_destroyed, _weapon_name, view_tag]
 
+func set_player_panel_collapsed(collapsed: bool) -> void:
+	_recoil_collapsed = collapsed
+	if _recoil_body != null:
+		_recoil_body.visible = not collapsed
+	if _recoil_toggle_btn != null:
+		_recoil_toggle_btn.text = "+" if collapsed else "-"
+	if recoil_panel != null:
+		recoil_panel.anchor_left = 1.0
+		recoil_panel.anchor_right = 1.0
+		recoil_panel.anchor_top = 0.0
+		recoil_panel.anchor_bottom = 0.0 if collapsed else 1.0
+		recoil_panel.offset_left = -282.0
+		recoil_panel.offset_right = -18.0
+		recoil_panel.offset_top = 18.0
+		recoil_panel.offset_bottom = 60.0 if collapsed else -66.0
+
+func toggle_player_panel_collapsed() -> void:
+	set_player_panel_collapsed(not _recoil_collapsed)
+
+func set_npc_panel_collapsed(collapsed: bool) -> void:
+	_npc_collapsed = collapsed
+	if _npc_body != null:
+		_npc_body.visible = not collapsed
+	if _npc_toggle_btn != null:
+		_npc_toggle_btn.text = "+" if collapsed else "-"
+	if _npc_panel != null:
+		_npc_panel.anchor_left = 0.0
+		_npc_panel.anchor_right = 0.0
+		_npc_panel.anchor_top = 0.0
+		_npc_panel.anchor_bottom = 0.0 if collapsed else 1.0
+		_npc_panel.offset_left = 20.0
+		_npc_panel.offset_right = 290.0
+		_npc_panel.offset_top = 66.0
+		_npc_panel.offset_bottom = 108.0 if collapsed else -142.0
+
+func toggle_npc_panel_collapsed() -> void:
+	set_npc_panel_collapsed(not _npc_collapsed)
+
+func _build_collapsible_header(title_text: String, accent_col: Color, on_toggle: Callable) -> Dictionary:
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+
+	var lbl := Label.new()
+	lbl.text = title_text
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", accent_col)
+	hbox.add_child(lbl)
+
+	var btn := Button.new()
+	btn.text = "-"
+	btn.custom_minimum_size = Vector2(28, 24)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.tooltip_text = "Collapse / Expand panel"
+	var bstyle := StyleBoxFlat.new()
+	bstyle.bg_color = Color(0.10, 0.14, 0.22, 0.9)
+	bstyle.border_color = accent_col
+	bstyle.set_border_width_all(1)
+	bstyle.set_corner_radius_all(4)
+	btn.add_theme_stylebox_override("normal", bstyle)
+	btn.add_theme_stylebox_override("hover", bstyle)
+	btn.add_theme_stylebox_override("pressed", bstyle)
+	btn.pressed.connect(on_toggle)
+	hbox.add_child(btn)
+	return {"row": hbox, "btn": btn}
+
 func _setup_recoil_panel() -> void:
-	if not player or not recoil_vbox:
+	if not player or not recoil_vbox or not recoil_panel:
 		return
 	var gun: ScifiGun = player.get_gun()
 	if not gun:
 		return
 
-	_add_recoil_slider("Gun Kick", 0.0, 2.5, 0.05, gun.recoil_kick_amount, func(v: float) -> void:
+	# Anchor cleanly to top-right with responsive bottom clearance above ControlsHint
+	recoil_panel.anchor_left = 1.0
+	recoil_panel.anchor_right = 1.0
+	recoil_panel.anchor_top = 0.0
+	recoil_panel.anchor_bottom = 1.0
+	recoil_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	recoil_panel.grow_vertical = Control.GROW_DIRECTION_END
+	recoil_panel.offset_left = -282.0
+	recoil_panel.offset_right = -18.0
+	recoil_panel.offset_top = 18.0
+	recoil_panel.offset_bottom = -66.0
+
+	# Replace plain Title label with a sleek collapsible header row
+	var old_title := recoil_vbox.get_node_or_null("Title")
+	if old_title != null:
+		recoil_vbox.remove_child(old_title)
+		old_title.queue_free()
+
+	var hdr := _build_collapsible_header("PLAYER CONTROLS [H]", Color(0.32, 0.90, 1.0), toggle_player_panel_collapsed)
+	recoil_vbox.add_child(hdr["row"])
+	_recoil_toggle_btn = hdr["btn"]
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "BodyScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	recoil_vbox.add_child(scroll)
+	_recoil_body = scroll
+
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 5)
+	scroll.add_child(body)
+
+	_add_slider_to(body, _recoil_reset_callbacks, "Gun Kick", 0.0, 2.5, 0.05, gun.recoil_kick_amount, func(v: float) -> void:
 		if player.get_gun():
 			player.get_gun().recoil_kick_amount = v
 	)
-	_add_recoil_slider("Gun Pitch (deg)", 0.0, 35.0, 0.5, gun.recoil_pitch_deg, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Gun Pitch (deg)", 0.0, 35.0, 0.5, gun.recoil_pitch_deg, func(v: float) -> void:
 		if player.get_gun():
 			player.get_gun().recoil_pitch_deg = v
 	)
-	_add_recoil_slider("Gun Recovery", 2.0, 30.0, 0.5, gun.recoil_recovery_speed, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Gun Recovery", 2.0, 30.0, 0.5, gun.recoil_recovery_speed, func(v: float) -> void:
 		if player.get_gun():
 			player.get_gun().recoil_recovery_speed = v
 	)
-	_add_recoil_slider("Cam Kick (deg)", 0.0, 12.0, 0.2, player.camera_recoil_deg, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Cam Kick (deg)", 0.0, 12.0, 0.2, player.camera_recoil_deg, func(v: float) -> void:
 		player.camera_recoil_deg = v
 	)
-	_add_recoil_slider("Cam Recovery", 2.0, 30.0, 0.5, player.camera_recoil_recovery, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Cam Recovery", 2.0, 30.0, 0.5, player.camera_recoil_recovery, func(v: float) -> void:
 		player.camera_recoil_recovery = v
 	)
-	_add_recoil_slider("FPS Cam Scale", 0.0, 1.5, 0.05, player.fps_camera_recoil_scale, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "FPS Cam Scale", 0.0, 1.5, 0.05, player.fps_camera_recoil_scale, func(v: float) -> void:
 		player.fps_camera_recoil_scale = v
 	)
-	_add_recoil_slider("Anim Fade Out", 0.02, 0.40, 0.01, player.shoot_anim_fadeout, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Anim Fade Out", 0.02, 0.40, 0.01, player.shoot_anim_fadeout, func(v: float) -> void:
 		player.set_shoot_anim_fadeout(v)
 	)
-	_add_recoil_slider("Shots / Sec", 1.0, 20.0, 0.5, 1.0 / maxf(0.01, player.fire_interval), func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Shots / Sec", 1.0, 20.0, 0.5, 1.0 / maxf(0.01, player.fire_interval), func(v: float) -> void:
 		player.fire_interval = 1.0 / maxf(0.1, v)
 	)
-	_add_recoil_slider("Hand Wobble", 0.0, 1.0, 0.05, player.hand_wobble, func(v: float) -> void:
+	_add_slider_to(body, _recoil_reset_callbacks, "Hand Wobble", 0.0, 1.0, 0.05, player.hand_wobble, func(v: float) -> void:
 		player.set_hand_wobble(v)
 	)
 
@@ -372,20 +481,125 @@ func _setup_recoil_panel() -> void:
 	anim_toggle.toggled.connect(func(pressed: bool) -> void:
 		player.play_shoot_anim = pressed
 	)
-	recoil_vbox.add_child(anim_toggle)
+	body.add_child(anim_toggle)
 	_recoil_reset_callbacks.append(func() -> void:
 		anim_toggle.button_pressed = false
 	)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "Reset Defaults"
+	reset_btn.text = "Reset Player Defaults"
 	reset_btn.pressed.connect(func() -> void:
 		for cb in _recoil_reset_callbacks:
 			cb.call()
 	)
-	recoil_vbox.add_child(reset_btn)
+	body.add_child(reset_btn)
 
-func _add_recoil_slider(label_text: String, min_v: float, max_v: float, step_v: float, default_v: float, on_change: Callable) -> void:
+func _setup_npc_ai_panel() -> void:
+	if hud == null or _director == null:
+		return
+
+	_npc_panel = PanelContainer.new()
+	_npc_panel.name = "NPCAIControlPanel"
+	_npc_panel.anchor_left = 0.0
+	_npc_panel.anchor_right = 0.0
+	_npc_panel.anchor_top = 0.0
+	_npc_panel.anchor_bottom = 1.0
+	_npc_panel.offset_left = 20.0
+	_npc_panel.offset_right = 290.0
+	_npc_panel.offset_top = 66.0
+	_npc_panel.offset_bottom = -142.0
+
+	var pstyle := StyleBoxFlat.new()
+	pstyle.bg_color = Color(0.07, 0.06, 0.11, 0.78)
+	pstyle.border_color = Color(1.0, 0.24, 0.48, 0.62)
+	pstyle.set_border_width_all(1)
+	pstyle.set_corner_radius_all(8)
+	_npc_panel.add_theme_stylebox_override("panel", pstyle)
+	hud.add_child(_npc_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	_npc_panel.add_child(margin)
+
+	var root_vb := VBoxContainer.new()
+	root_vb.add_theme_constant_override("separation", 6)
+	margin.add_child(root_vb)
+
+	var hdr := _build_collapsible_header("NPC AI CONTROLS [N]", Color(1.0, 0.34, 0.56), toggle_npc_panel_collapsed)
+	root_vb.add_child(hdr["row"])
+	_npc_toggle_btn = hdr["btn"]
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "NPCBodyScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_vb.add_child(scroll)
+	_npc_body = scroll
+
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 5)
+	scroll.add_child(body)
+
+	_add_slider_to(body, _npc_reset_callbacks, "Move Speed (x)", 0.2, 2.2, 0.05, 1.0, func(v: float) -> void:
+		_director.set("ai_move_speed_scale", v)
+	)
+	_add_slider_to(body, _npc_reset_callbacks, "Fire Rate (x)", 0.3, 2.5, 0.05, 1.0, func(v: float) -> void:
+		_director.set("ai_fire_rate_scale", v)
+	)
+	_add_slider_to(body, _npc_reset_callbacks, "Bullet Damage (x)", 0.0, 3.0, 0.1, 1.0, func(v: float) -> void:
+		_director.set("ai_damage_scale", v)
+	)
+	_add_slider_to(body, _npc_reset_callbacks, "Aim Spread (x)", 0.2, 3.0, 0.05, 1.0, func(v: float) -> void:
+		_director.set("ai_spread_scale", v)
+	)
+	_add_slider_to(body, _npc_reset_callbacks, "Reaction Speed (x)", 0.3, 2.5, 0.05, 1.0, func(v: float) -> void:
+		_director.set("ai_reaction_scale", v)
+	)
+	_add_slider_to(body, _npc_reset_callbacks, "NPC Max HP", 1.0, 12.0, 1.0, 4.0, func(v: float) -> void:
+		_director.call("set_all_npc_max_hp", int(roundf(v)))
+	, "%d")
+	_add_slider_to(body, _npc_reset_callbacks, "Max Shooters", 1.0, 6.0, 1.0, float(_director.get("max_lethal_tokens")), func(v: float) -> void:
+		_director.set("max_lethal_tokens", int(roundf(v)))
+	, "%d")
+	_add_slider_to(body, _npc_reset_callbacks, "Aggression", 0.0, 1.0, 0.05, 0.50, func(v: float) -> void:
+		_director.set("ai_aggression", v)
+	)
+
+	var shoot_toggle := CheckBox.new()
+	shoot_toggle.text = "NPCs Can Shoot"
+	shoot_toggle.button_pressed = true
+	shoot_toggle.toggled.connect(func(pressed: bool) -> void:
+		_director.set("ai_can_shoot", pressed)
+	)
+	body.add_child(shoot_toggle)
+	_npc_reset_callbacks.append(func() -> void:
+		shoot_toggle.button_pressed = true
+	)
+
+	var move_toggle := CheckBox.new()
+	move_toggle.text = "NPCs Can Move"
+	move_toggle.button_pressed = true
+	move_toggle.toggled.connect(func(pressed: bool) -> void:
+		_director.set("ai_can_move", pressed)
+	)
+	body.add_child(move_toggle)
+	_npc_reset_callbacks.append(func() -> void:
+		move_toggle.button_pressed = true
+	)
+
+	var reset_btn := Button.new()
+	reset_btn.text = "Reset NPC Defaults"
+	reset_btn.pressed.connect(func() -> void:
+		for cb in _npc_reset_callbacks:
+			cb.call()
+	)
+	body.add_child(reset_btn)
+
+func _add_slider_to(parent_box: VBoxContainer, reset_list: Array[Callable], label_text: String, min_v: float, max_v: float, step_v: float, default_v: float, on_change: Callable, fmt: String = "%.2f") -> void:
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 2)
 
@@ -393,8 +607,10 @@ func _add_recoil_slider(label_text: String, min_v: float, max_v: float, step_v: 
 	var name_lbl := Label.new()
 	name_lbl.text = label_text
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.add_theme_font_size_override("font_size", 12)
 	var val_lbl := Label.new()
-	val_lbl.text = "%.2f" % default_v
+	val_lbl.text = (fmt % int(roundf(default_v))) if fmt == "%d" else (fmt % default_v)
+	val_lbl.add_theme_font_size_override("font_size", 12)
 	header.add_child(name_lbl)
 	header.add_child(val_lbl)
 	row.add_child(header)
@@ -405,12 +621,12 @@ func _add_recoil_slider(label_text: String, min_v: float, max_v: float, step_v: 
 	slider.step = step_v
 	slider.value = default_v
 	slider.value_changed.connect(func(val: float) -> void:
-		val_lbl.text = "%.2f" % val
+		val_lbl.text = (fmt % int(roundf(val))) if fmt == "%d" else (fmt % val)
 		on_change.call(val)
 	)
 	row.add_child(slider)
-	recoil_vbox.add_child(row)
+	parent_box.add_child(row)
 
-	_recoil_reset_callbacks.append(func() -> void:
+	reset_list.append(func() -> void:
 		slider.value = default_v
 	)
