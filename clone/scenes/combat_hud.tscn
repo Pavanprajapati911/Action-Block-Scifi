@@ -1,0 +1,216 @@
+[gd_scene format=3]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
+bg_color = Color(0.06, 0.08, 0.12, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.25, 0.78, 0.92, 0.55)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="CombatHUD" type="CanvasLayer"]
+
+[node name="Crosshair" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Dot" type="ColorRect" parent="Crosshair"]
+layout_mode = 0
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+mouse_filter = 2
+color = Color(0.55, 0.96, 1, 0.95)
+
+[node name="Top" type="ColorRect" parent="Crosshair"]
+layout_mode = 0
+offset_left = -1.0
+offset_top = -14.0
+offset_right = 1.0
+offset_bottom = -6.0
+mouse_filter = 2
+color = Color(0.92, 0.98, 1, 0.85)
+
+[node name="Bottom" type="ColorRect" parent="Crosshair"]
+layout_mode = 0
+offset_left = -1.0
+offset_top = 6.0
+offset_right = 1.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.92, 0.98, 1, 0.85)
+
+[node name="Left" type="ColorRect" parent="Crosshair"]
+layout_mode = 0
+offset_left = -14.0
+offset_top = -1.0
+offset_right = -6.0
+offset_bottom = 1.0
+mouse_filter = 2
+color = Color(0.92, 0.98, 1, 0.85)
+
+[node name="Right" type="ColorRect" parent="Crosshair"]
+layout_mode = 0
+offset_left = 6.0
+offset_top = -1.0
+offset_right = 14.0
+offset_bottom = 1.0
+mouse_filter = 2
+color = Color(0.92, 0.98, 1, 0.85)
+
+[node name="Hitmarker" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Tick1" type="ColorRect" parent="Hitmarker"]
+layout_mode = 0
+offset_left = -9.0
+offset_top = -9.0
+offset_right = -3.0
+offset_bottom = -7.0
+rotation = 0.785398
+mouse_filter = 2
+color = Color(1, 0.55, 0.2, 1)
+
+[node name="Tick2" type="ColorRect" parent="Hitmarker"]
+layout_mode = 0
+offset_left = 9.0
+offset_top = -9.0
+offset_right = 15.0
+offset_bottom = -7.0
+rotation = 2.35619
+mouse_filter = 2
+color = Color(1, 0.55, 0.2, 1)
+
+[node name="Tick3" type="ColorRect" parent="Hitmarker"]
+layout_mode = 0
+offset_left = -9.0
+offset_top = 9.0
+offset_right = -3.0
+offset_bottom = 11.0
+rotation = -0.785398
+mouse_filter = 2
+color = Color(1, 0.55, 0.2, 1)
+
+[node name="Tick4" type="ColorRect" parent="Hitmarker"]
+layout_mode = 0
+offset_left = 9.0
+offset_top = 9.0
+offset_right = 15.0
+offset_bottom = 11.0
+rotation = -2.35619
+mouse_filter = 2
+color = Color(1, 0.55, 0.2, 1)
+
+[node name="TopLeftPanel" type="PanelContainer" parent="."]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 460.0
+offset_bottom = 58.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="Margin" type="MarginContainer" parent="TopLeftPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="ScoreLabel" type="Label" parent="TopLeftPanel/Margin"]
+layout_mode = 2
+text = "HITS  0   |   TARGETS  0   |   SCIFI RIFLE   |   3RD PERSON"
+
+[node name="ControlsHint" type="PanelContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -54.0
+offset_right = 680.0
+offset_bottom = -20.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="Margin" type="MarginContainer" parent="ControlsHint"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="Label" type="Label" parent="ControlsHint/Margin"]
+layout_mode = 2
+text = "WASD Move   |   Shift Sprint   |   Space Jump   |   LMB Shoot   |   RMB Aim   |   Scroll Weapon   |   V View   |   Esc Cursor"
+
+[node name="CursorPrompt" type="PanelContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -135.0
+offset_top = 24.0
+offset_right = 135.0
+offset_bottom = 60.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="Margin" type="MarginContainer" parent="CursorPrompt"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 7
+
+[node name="Label" type="Label" parent="CursorPrompt/Margin"]
+layout_mode = 2
+text = "Click anywhere to aim & shoot"
+horizontal_alignment = 1
+
+[node name="RecoilPanel" type="PanelContainer" parent="."]
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -245.0
+offset_right = -18.0
+offset_bottom = 245.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="Margin" type="MarginContainer" parent="RecoilPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="RecoilPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="RecoilPanel/Margin/VBox"]
+layout_mode = 2
+text = "RECOIL CONTROLS"
+horizontal_alignment = 1

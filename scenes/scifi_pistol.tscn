@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/scifi_gun.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://models/weapons/scifi_pistol.glb" id="2_glb"]
+[ext_resource type="Material" path="res://resources/materials/mat_muzzle_front.tres" id="3_front"]
+[ext_resource type="Material" path="res://resources/materials/mat_muzzle_side.tres" id="4_side"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_front"]
+size = Vector2(1.85, 1.85)
+
+[sub_resource type="QuadMesh" id="QuadMesh_side"]
+size = Vector2(2.8, 1.75)
+
+[node name="ScifiPistol" type="Node3D"]
+script = ExtResource("1_script")
+recoil_kick_amount = 0.22
+recoil_pitch_deg = 3.5
+recoil_recovery_speed = 24.0
+
+[node name="Model" parent="." instance=ExtResource("2_glb")]
+transform = Transform3D(0, 0, 0.24, 0, 0.24, 0, -0.24, 0, 0, 0, 0.02, -0.22)
+
+[node name="Muzzle" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 1.44)
+
+[node name="MuzzleFlashMesh" type="MeshInstance3D" parent="Muzzle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.10)
+visible = false
+cast_shadow = 0
+mesh = SubResource("QuadMesh_front")
+surface_material_override/0 = ExtResource("3_front")
+
+[node name="JetHoriz" type="MeshInstance3D" parent="Muzzle/MuzzleFlashMesh"]
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1.15)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_side")
+surface_material_override/0 = ExtResource("4_side")
+
+[node name="JetVert" type="MeshInstance3D" parent="Muzzle/MuzzleFlashMesh"]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, 0, 0, 1.15)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_side")
+surface_material_override/0 = ExtResource("4_side")
+
+[node name="MuzzleLight" type="OmniLight3D" parent="Muzzle"]
+light_color = Color(1, 0.62, 0.22, 1)
+light_energy = 0.0
+omni_range = 5.5

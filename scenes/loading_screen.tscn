@@ -1,0 +1,122 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/loading_screen.gd" id="1_loader"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.035, 0.045, 0.068, 0.92)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.08, 0.86, 1.0, 0.65)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.07, 0.09, 0.13, 1.0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.14, 0.42, 0.56, 0.6)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
+bg_color = Color(0.06, 0.88, 1.0, 1.0)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[node name="LoadingRoot" type="Node"]
+script = ExtResource("1_loader")
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 100
+
+[node name="Backdrop" type="ColorRect" parent="Overlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.024, 0.036, 1.0)
+
+[node name="AccentTop" type="ColorRect" parent="Overlay/Backdrop"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 3.0
+grow_horizontal = 2
+color = Color(0.95, 0.12, 0.42, 0.85)
+
+[node name="AccentBottom" type="ColorRect" parent="Overlay/Backdrop"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+grow_horizontal = 2
+grow_vertical = 0
+color = Color(0.06, 0.86, 1.0, 0.85)
+
+[node name="Center" type="CenterContainer" parent="Overlay/Backdrop"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Overlay/Backdrop/Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="Overlay/Backdrop/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Overlay/Backdrop/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.92, 1.0, 1.0)
+theme_override_font_sizes/font_size = 24
+text = "SECTOR 09 // PENTHOUSE"
+
+[node name="Subtitle" type="Label" parent="Overlay/Backdrop/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.24, 0.50, 0.92)
+theme_override_font_sizes/font_size = 13
+text = "INITIALIZING NEURAL LINK & PRECOMPILING COMBAT SHADERS"
+
+[node name="ProgressBar" type="ProgressBar" parent="Overlay/Backdrop/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+max_value = 100.0
+show_percentage = false
+
+[node name="StatusRow" type="HBoxContainer" parent="Overlay/Backdrop/Center/Card/VBox"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Overlay/Backdrop/Center/Card/VBox/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.78, 0.88, 0.95, 0.92)
+theme_override_font_sizes/font_size = 14
+text = "Loading apartment assets..."
+
+[node name="PercentLabel" type="Label" parent="Overlay/Backdrop/Center/Card/VBox/StatusRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.92, 1.0, 1.0)
+theme_override_font_sizes/font_size = 14
+text = "0%"
+horizontal_alignment = 2
